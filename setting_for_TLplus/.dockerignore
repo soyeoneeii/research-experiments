@@ -1,0 +1,13 @@
+.git
+.gitignore
+__pycache__/
+*.pyc
+data/
+logs/
+results/
+figure/
+*.log
+Dockerfile
+docker-compose.yml
+.dockerignore
+.env
