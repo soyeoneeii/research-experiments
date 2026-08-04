@@ -1,0 +1,77 @@
+# docker compose -f docker-compose.secure.yml up --build
+# docker compose -f docker-compose.secure.yml down
+
+name: tlplus-secure
+
+x-common: &common
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: tlplus:latest
+  working_dir: /workspace/TLplus
+  volumes:
+    - ./data:/workspace/TLplus/data
+    - ./logs:/workspace/TLplus/logs
+    - ./checkpoints:/workspace/TLplus/checkpoints
+  networks:
+    - tlplus_net
+  environment:
+    - NVIDIA_VISIBLE_DEVICES=all
+    - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+  ipc: host
+  shm_size: "16gb"
+  restart: "no"
+
+services:
+  orchestrator:
+    <<: *common
+    command: >
+      python orchestrator.py --secure
+      --host 0.0.0.0 --port ${ORCH_PORT}
+      --helper_host 0.0.0.0 --helper_port ${ORCH_HELPER_PORT}
+      --n_nodes ${N_NODES} --cut_layer ${CUT_LAYER}
+      --epochs ${EPOCHS} --train_batch_size ${TRAIN_BATCH_SIZE}
+      --test_batch_size ${TEST_BATCH_SIZE} --lr ${LR}
+    ports:
+      - "${ORCH_PORT}:${ORCH_PORT}"
+      - "${ORCH_HELPER_PORT}:${ORCH_HELPER_PORT}"
+
+  helper:
+    <<: *common
+    command: >
+      bash -lc "sleep 3 &&
+      python helper.py --n_nodes ${N_NODES}
+      --host 0.0.0.0 --port ${HELPER_PORT}
+      --orch_host orchestrator --orch_port ${ORCH_HELPER_PORT}"
+    depends_on:
+      - orchestrator
+    ports:
+      - "${HELPER_PORT}:${HELPER_PORT}"
+
+  node1: &node
+    <<: *common
+    command: >
+      bash -lc "sleep 6 &&
+      python node.py --secure
+      --orch_host orchestrator --orch_port ${ORCH_PORT}
+      --helper_host helper --helper_port ${HELPER_PORT}"
+    depends_on:
+      - orchestrator
+      - helper
+
+  node2:
+    <<: *node
+
+  node3:
+    <<: *node
+
+networks:
+  tlplus_net:
+    driver: bridge

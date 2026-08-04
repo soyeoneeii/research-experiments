@@ -1,2 +1,6 @@
 .env
 __pycache__
+data-valuation/TLplus/data/
+data-valuation/TLplus/checkpoints/
+data-valuation/TLplus/logs/
+data-valuation/TLplus/results/
